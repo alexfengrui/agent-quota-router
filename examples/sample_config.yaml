@@ -1,0 +1,40 @@
+# Sample spend-guard config. Numbers are fictional examples, not real balances.
+ledger_path: ledger.jsonl
+input_token_overhead: 64
+
+pools:
+  openai:
+    cap: 50.0
+    period: lifetime
+  gemini:
+    cap: 25.0
+    period: calendar_month
+  grok:
+    cap: 30.0
+    period: weekly
+  deepseek:
+    cap: 20.0
+    period: lifetime
+
+# Prices are fictional per-million-token figures for the sample models.
+prices:
+  openai:
+    sample-chat:
+      input: 2.0
+      cached: 0.20
+      output: 8.0
+  gemini:
+    sample-chat:
+      input: 1.5
+      cached: 0.15
+      output: 6.0
+  grok:
+    sample-chat:
+      input: 3.0
+      cached: 0.30
+      output: 12.0
+  deepseek:
+    sample-chat:
+      input: 0.8
+      cached: 0.08
+      output: 3.2

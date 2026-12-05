@@ -1,0 +1,36 @@
+# Sample router snapshot. Remaining percentages and reset times are fictional.
+min_remaining_pct: 5
+weights:
+  remaining: 0.5
+  cost: 0.3
+  fit: 0.2
+
+pools:
+  - name: grok
+    remaining_pct: 42
+    reset: "2026-12-20T00:00:00Z"
+    skills:
+      - coordination
+      - coding
+      - writing
+    cost: 1.0
+  - name: openai
+    remaining_pct: 70
+    reset: "2026-12-15T00:00:00Z"
+    skills:
+      - coding
+      - review
+    cost: 1.4
+  - name: gemini
+    remaining_pct: 55
+    reset: "2026-12-18T00:00:00Z"
+    skills:
+      - writing
+      - review
+    cost: 0.9
+  - name: deepseek
+    remaining_pct: 80
+    reset: "2026-12-22T00:00:00Z"
+    skills:
+      - coding
+    cost: 0.4
