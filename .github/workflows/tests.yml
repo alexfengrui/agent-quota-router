@@ -7,12 +7,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install
         run: pip install -e ".[dev]"
       - name: Run tests
-        run: pytest -q
+        run: pytest -q --cov=agent_quota_router --cov-report=term-missing --cov-fail-under=95
+      - name: Smoke test installed commands
+        run: |
+          aqr demo
+          aqr pick --pools examples/sample_pools.yaml --task coding --json
+          python -m agent_quota_router status --pools examples/sample_pools.yaml --config examples/sample_config.yaml
