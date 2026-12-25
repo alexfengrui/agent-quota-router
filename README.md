@@ -1,79 +1,127 @@
 # agent-quota-router
 
-A small, generic toolkit for running several AI agents and model pools from one coordinator.
+Choose a worker from a quota snapshot, reserve its maximum cost before dispatch, and require an independent reviewer. Runs locally on Python 3.10+ with no runtime dependencies. The caller supplies readings, prices and model identities. All examples are fictional.
 
-It is built and run with **Grok Bot as the single coordinator window**. The coordinator does not guess at budget: it reads remaining quota, picks a pool, reserves worst-case cost, then sends the job. The model that writes a change never reviews that change.
+## Try it
 
-The sample numbers in this repository are fictional. They are not a live balance or a personal cap.
+From the repository root, in a virtual environment:
 
-## Method
+```sh
+python -m pip install -e .
+aqr demo
+```
 
-1. **Read remaining quota** for each pool on a sensible schedule. Read often enough that routing stays current, but not on every trivial token. Persist a snapshot (remaining percentage, reset time, skills, cost).
-2. **Route each job** by three factors, in this order of intent:
-   1. remaining quota (skip a pool that is nearly empty or about to reset unused capacity too late);
-   2. model fit for the job (a pool must list the task type among its skills);
-   3. token cost (prefer a cheaper eligible pool when quota and fit are close).
-3. **Hard spend guard.** Before any billed API call, estimate the worst-case cost (input with a small overhead, plus a full `max_output_tokens` completion). Reserve that amount in a JSONL ledger. If reserved spend plus the new estimate would pass the cap, refuse the call. Open reservations count as spent so two jobs cannot oversubscribe the same budget. After the call, settle the actual usage or release the reservation on failure.
-4. **Cross-model blind review.** The model that wrote the work never reviews it. A different model (ideally a different pool) reviews a desensitized diff and records a pass or fail.
-5. **One-PR-per-job ledger on GitHub, with CI.** Each job lands as its own pull request. CI runs the unit tests in this repository (and any job-specific checks) before merge.
+```text
+Route    coding -> ember
+Reserve  0.00372800
+Settle   0.00256000 spent, 0.99744000 left
+Review   quill/proof -> PASS (round 1)
+```
+
+The demo uses a temporary ledger and a simulated verdict. Every command also works as `python -m agent_quota_router`.
 
 ```mermaid
-flowchart TD
-  user[User] --> coordinator[Grok Bot - single coordinator window]
-  coordinator --> snapshot[Read remaining quota snapshot]
-  snapshot --> router[Route by remaining quota, model fit, and cost]
-  router --> guard[Reserve worst-case cost]
-  guard -->|over cap| refuse[Refuse the call]
-  guard -->|reserved| worker[Selected model or agent]
-  worker --> review[Blind review by a different model]
-  review --> pr[One pull request per job plus CI]
+flowchart LR
+  A[Orchestrator] --> R[Check quota and skills]
+  R -->|eligible| S[Reserve cost]
+  S -->|within cap| W[Dispatch worker]
+  W -->|usage| L[Settle]
+  W -->|confirmed unbilled| X[Release]
+  L --> G[Check reviewer identity]
+  G -->|independent| V[Review sanitized work]
+  V --> J[Append verdict]
+  R -->|no match| H[Hold job]
+  S -->|over cap| H
+  G -->|conflict| H
 ```
 
-## What is in this package
+## Route a task
 
-- `SpendGuard` — configurable caps, fictional sample prices, JSONL ledger, reserve / settle / release.
-- `PoolRouter` — scores a YAML snapshot of pools and picks one for a task type.
-- Unit tests and a GitHub Actions workflow that runs them.
-
-## Quick start
-
-```bash
-pip install -e ".[dev]"
-pytest -q
+```sh
+aqr pick --pools examples/sample_pools.yaml --task coding --json
+aqr status --pools examples/sample_pools.yaml --config examples/sample_config.yaml
 ```
+
+The reader supports a YAML subset with indented mappings, block lists and scalars. See [sample pools](examples/sample_pools.yaml). For live snapshots, set a freshness limit and refresh the timestamp on each measurement. A pool can supply one `remaining_pct` and optional `reset`, or a list of windows.
+
+```yaml
+max_age_seconds: 300
+sampled_at: "2040-01-01T12:00:00Z"
+pause_pct: 10
+reserve_pct: 25
+specialist_tasks:
+  - review
+pools:
+  - name: ember
+    skills:
+      - coding
+      - review
+    cost: 1
+    windows:
+      - remaining_pct: 72
+        reset: "2040-01-01T13:00:00Z"
+      - remaining_pct: 20
+        reset: "2040-01-04T00:00:00Z"
+```
+
+- Missing or invalid quota in any window disqualifies the pool. With `max_age_seconds`, missing, future and expired timestamps also disqualify it. The stricter of the pool and snapshot limits applies. Window timestamps override pool timestamps, which override the snapshot timestamp. Naive times use UTC.
+- The lowest percentage governs eligibility. Here 20% permits review only. At or below 10% both tasks pause. Without band settings the legacy minimum is 5%.
+- Eligible pools score on remaining quota, relative cost and skill fit. The tightest window adds up to 0.05 points for an approaching reset, halving at one day. A past reset earns zero. Inspect `RoutingDecision.candidates` for ranked scores.
+
+## Reserve and reconcile
+
+```sh
+cfg=examples/sample_config.yaml
+aqr reserve --config "$cfg" --pool ember --model sample-chat --input-tokens 1000 --max-output-tokens 200
+# Substitute the returned id in one of these commands.
+aqr settle --config "$cfg" --id ID --input-tokens 800 --output-tokens 120
+aqr release --config "$cfg" --id ID
+```
+
+[Spend configuration](examples/sample_config.yaml) sets prices per million tokens, input overhead and per-pool caps. Relative ledger paths resolve beside the config. Settlement uses actual usage, even if it exceeds the estimate. Bound worker output and reserve enough input before sending a job.
 
 ```python
 from agent_quota_router import PoolRouter, SpendGuard
 
 router = PoolRouter.from_config_file("examples/sample_pools.yaml")
-decision = router.pick("coding")
-print(decision.pool, decision.reason)
-
 guard = SpendGuard.from_config_file("examples/sample_config.yaml")
-reservation = guard.reserve(
-    decision.pool,
-    "sample-chat",
-    estimated_input_tokens=1_000,
-    max_output_tokens=200,
-)
-try:
-    # Place the real API call here, then settle with actual token usage.
-    guard.settle(reservation, actual_input_tokens=800, actual_output_tokens=120)
-except Exception:
-    guard.release(reservation)
-    raise
+pool = router.pick("coding").pool
+hold = guard.reserve(pool, "sample-chat", 1000, 200)
+# Dispatch here. Use the billed token counts when available.
+guard.settle(hold, 800, 120)
+print(guard.summary(pool, stale_after_seconds=900))
 ```
 
-Caps, periods (`lifetime`, `calendar_month`, `weekly`), and prices all come from the sample config. Point `ledger_path` at a file you control. Do not put API keys in the config or the ledger.
+`summary()` reports settled cost for the current period, open holds, reserved cost, remaining cap and stale IDs. Periods are lifetime, calendar month or weekly starting Monday, all in UTC. Open holds count across rollovers until closed. After a timeout, check billing before settling or releasing. Use `status --json` to recover IDs. Money is serialized as decimal strings. Operational errors exit 1 and argument errors exit 2.
 
-## Sample pools
+Run cooperating workers on one host with the same config and local ledger path. A sidecar lock covers each read/check/append transaction. POSIX uses `flock`. Without it, exclusive file creation provides mutual exclusion. If a fallback worker crashes, verify all writers have stopped before removing its `.exclusive` marker. A truncated final record stops processing until repaired.
 
-The example snapshot includes Grok, OpenAI, Gemini, and DeepSeek with made-up remaining percentages and costs. Replace the snapshot with your own readings before using this in a real dispatcher.
+## Enforce independent review
 
-## License
+```sh
+aqr review-check --author-model draft --author-provider ember --reviewer-model proof --reviewer-provider quill --json
+```
 
-MIT. See `LICENSE`.
+Use canonical provider family IDs from your model registry. Strict mode rejects matching models or families, including provider paths sharing the same first component. The Python API accepts aliases. Set `strict=False` to require only distinct models. The orchestrator supplies a sanitized artifact and withholds author identity from the reviewer.
 
-## 中文简介
+```python
+from agent_quota_router import CrossModelReviewGuard
 
-这是一个通用的多智能体额度路由和花费硬闸示例：按剩余额度、任务匹配和成本选池；每次调用前按最坏费用预占，超限则拒绝；写结果的模型不参与评审；每个任务对应一个 GitHub pull request，并由 CI 跑测试。协调窗口是 Grok Bot。仓库里的数字都是虚构示例，不是真实余额。
+guard = CrossModelReviewGuard("reviews.jsonl", max_rounds=2,
+                              provider_families={"ember-lab": "ember"})
+pair = dict(author_model="draft", author_provider="ember-lab",
+            reviewer_model="proof", reviewer_provider="quill")
+guard.check(**pair)  # Before dispatch
+receipt = guard.record("job-7", "BLOCK", **pair)
+```
+
+`record` repeats the identity check and appends a timestamped PASS or BLOCK receipt. Both consume one round per job ID across restarts. The default limit is three. Use a separate journal for reviews.
+
+## Development
+
+```sh
+python -m pip install -e ".[dev]"
+pytest -q --cov=agent_quota_router --cov-report=term-missing --cov-fail-under=95
+```
+
+[MIT license](LICENSE)

@@ -7,5 +7,8 @@ venv/
 dist/
 build/
 .coverage
+.coverage.*
 ledger.jsonl
 *.jsonl.lock
+*.jsonl.exclusive
+reviews.jsonl
