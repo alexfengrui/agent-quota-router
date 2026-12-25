@@ -10,12 +10,12 @@ def test_picks_cheaper_high_quota_pool_for_coding():
         Path(__file__).resolve().parents[1] / "examples" / "sample_pools.yaml"
     )
     decision = router.pick("coding")
-    # deepseek has the most remaining quota and the lowest cost among coding pools.
-    assert decision.pool == "deepseek"
+    # ember has the most remaining quota and the lowest cost among coding pools.
+    assert decision.pool == "ember"
     names = [name for name, _ in decision.candidates]
-    assert "grok" in names
-    assert "openai" in names
-    assert "gemini" not in names  # writing/review only
+    assert "quill" in names
+    assert "prism" in names
+    assert "glint" not in names  # writing/review only
 
 
 def test_writing_prefers_fit_and_cost():
@@ -23,8 +23,8 @@ def test_writing_prefers_fit_and_cost():
         Path(__file__).resolve().parents[1] / "examples" / "sample_pools.yaml"
     )
     decision = router.pick("writing")
-    assert decision.pool in {"gemini", "grok"}
-    assert {name for name, _ in decision.candidates} == {"gemini", "grok"}
+    assert decision.pool in {"glint", "quill"}
+    assert {name for name, _ in decision.candidates} == {"glint", "quill"}
 
 
 def test_rejects_task_when_no_pool_has_the_skill():
@@ -33,9 +33,9 @@ def test_rejects_task_when_no_pool_has_the_skill():
             "min_remaining_pct": 5,
             "pools": [
                 {
-                    "name": "openai",
+                    "name": "prism",
                     "remaining_pct": 80,
-                    "reset": "2026-12-15T00:00:00Z",
+                    "reset": "2040-12-15T00:00:00Z",
                     "skills": ["coding"],
                     "cost": 1.0,
                 }
@@ -52,13 +52,13 @@ def test_skips_pools_below_the_floor():
             "min_remaining_pct": 10,
             "pools": [
                 {
-                    "name": "grok",
+                    "name": "quill",
                     "remaining_pct": 4,
                     "skills": ["coding"],
                     "cost": 0.5,
                 },
                 {
-                    "name": "openai",
+                    "name": "prism",
                     "remaining_pct": 40,
                     "skills": ["coding"],
                     "cost": 1.5,
@@ -67,5 +67,5 @@ def test_skips_pools_below_the_floor():
         }
     )
     decision = router.pick("coding")
-    assert decision.pool == "openai"
-    assert decision.candidates == (("openai", decision.score),)
+    assert decision.pool == "prism"
+    assert decision.candidates == (("prism", decision.score),)
