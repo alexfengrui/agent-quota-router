@@ -17,6 +17,10 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aqr")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("demo", help="walk through a fictional job in a temporary directory")
+    dashboard = commands.add_parser("dashboard", help="generate a self-contained HTML report")
+    dashboard.add_argument("--input", type=Path, required=True)
+    dashboard.add_argument("--out", type=Path, required=True)
+    dashboard.set_defaults(json=False)
     pick = commands.add_parser("pick", help="select a pool for a task")
     pick.add_argument("--task", required=True)
     status = commands.add_parser("status", help="inspect quota and spend by pool")
@@ -105,6 +109,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "demo":
             _demo()
+            return 0
+        if args.command == "dashboard":
+            from .dashboard import generate
+
+            generate(args.input, args.out)
             return 0
         result = _run(args)
     except (ValueError, KeyError, RuntimeError, OSError, DecimalException, TypeError, AttributeError) as exc:

@@ -20,20 +20,48 @@ Review   quill/proof -> PASS (round 1)
 
 The demo uses a temporary ledger and a simulated verdict. Every command also works as `python -m agent_quota_router`.
 
-```mermaid
-flowchart LR
-  A[Orchestrator] --> R[Check quota and skills]
-  R -->|eligible| S[Reserve cost]
-  S -->|within cap| W[Dispatch worker]
-  W -->|usage| L[Settle]
-  W -->|confirmed unbilled| X[Release]
-  L --> G[Check reviewer identity]
-  G -->|independent| V[Review sanitized work]
-  V --> J[Append verdict]
-  R -->|no match| H[Hold job]
-  S -->|over cap| H
-  G -->|conflict| H
+## Architecture
+
+```text
+Quota + skills --> PoolRouter --> SpendGuard --> Worker --> Settle or release
+                       |          reserve first    |              |
+                       |                           v              v
+                       |                    Independent review  Ledger
+                       v                                          |
+                Ranked decisions + pool status + optional events <-+
+                                      |
+                                JSON snapshot
+                                      |
+                                aqr dashboard --> Offline HTML
 ```
+
+## Inspect a snapshot offline
+
+Open [the synthetic demo](docs/demo.html) from a local checkout or generate a report:
+
+```sh
+aqr dashboard --input examples/snapshot.json --out report.html
+# Or capture current pool status and open holds
+aqr status --pools examples/sample_pools.yaml --config examples/sample_config.yaml --json > snapshot.json
+aqr dashboard --input snapshot.json --out report.html
+```
+
+Open `report.html` directly in a browser. Filter reservation events, expand ranked
+decisions or switch themes. All assets are inline. Only countdowns advance.
+Regenerate the report to refresh balances and eligibility.
+
+For a full report, follow [the sample snapshot](examples/snapshot.json):
+
+- Put the status map under `pools`. Each pool requires `remaining_pct` (0–100 or null),
+  `settled`, `reserved` and `remaining`. Add optional `model`, `cap` and ISO 8601
+  `reset` (UTC by default). Bars highlight ≤25% and ≤10%. Task labels show the
+  router's actual policy results.
+- Supply `events` as an array of spend ledger records in append order. Without
+  it the audit lists open holds from status. Costs use the configured price units.
+- Supply `decisions` as an array of `aqr pick --json` results, optionally adding
+  a `task` label. The report displays recorded scores.
+- For synthetic data only, set `replay_from` to an ISO timestamp to start the
+  countdowns there each time the page opens. Otherwise they use the browser clock.
 
 ## Route a task
 

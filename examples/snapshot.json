@@ -1,0 +1,168 @@
+{
+  "replay_from": "2040-01-01T12:00:00Z",
+  "pools": {
+    "ember": {
+      "model": "draft-v3",
+      "reset": "2040-01-01T16:30:00Z",
+      "cap": "20",
+      "settled": "6.24",
+      "reserved": "0.12",
+      "remaining": "13.64",
+      "open_reservations": [
+        {
+          "id": "r-844",
+          "pool": "ember",
+          "model": "draft-v3",
+          "estimated_cost": "0.12"
+        }
+      ],
+      "stale_ids": [],
+      "remaining_pct": 78.0,
+      "tasks": {
+        "coding": "ok",
+        "writing": "ok"
+      }
+    },
+    "prism": {
+      "model": "reason-xl",
+      "reset": "2040-01-01T12:42:00Z",
+      "cap": "50",
+      "settled": "34.96",
+      "reserved": "0.00",
+      "remaining": "15.04",
+      "open_reservations": [],
+      "stale_ids": [],
+      "remaining_pct": 46.0,
+      "tasks": {
+        "coding": "ok",
+        "review": "ok"
+      }
+    },
+    "quill": {
+      "model": "proof-plus",
+      "reset": "2040-01-01T13:18:00Z",
+      "cap": "30",
+      "settled": "28.78",
+      "reserved": "0.22",
+      "remaining": "1.00",
+      "open_reservations": [
+        {
+          "id": "r-841",
+          "pool": "quill",
+          "model": "proof-plus",
+          "estimated_cost": "0.22"
+        }
+      ],
+      "stale_ids": [
+        "r-841"
+      ],
+      "remaining_pct": 21.0,
+      "tasks": {
+        "review": "ok",
+        "writing": "reserved for specialist tasks"
+      }
+    },
+    "glint": {
+      "model": "swift-mini",
+      "reset": "2040-01-01T12:09:00Z",
+      "cap": "25",
+      "settled": "25.00",
+      "reserved": "0.00",
+      "remaining": "0.00",
+      "open_reservations": [],
+      "stale_ids": [],
+      "remaining_pct": 7.0,
+      "tasks": {
+        "coding": "paused",
+        "review": "paused"
+      }
+    }
+  },
+  "events": [
+    {
+      "ts": "2040-01-01T10:42:00Z",
+      "kind": "reserve",
+      "id": "r-841",
+      "pool": "quill",
+      "model": "proof-plus",
+      "estimated_cost": "0.22",
+      "open": true
+    },
+    {
+      "ts": "2040-01-01T11:48:00Z",
+      "kind": "reserve",
+      "id": "r-842",
+      "pool": "prism",
+      "model": "reason-xl",
+      "estimated_cost": "0.18",
+      "open": true
+    },
+    {
+      "ts": "2040-01-01T11:50:00Z",
+      "kind": "settle",
+      "id": "r-842",
+      "pool": "prism",
+      "model": "reason-xl",
+      "actual_cost": "0.13"
+    },
+    {
+      "ts": "2040-01-01T11:52:00Z",
+      "kind": "reserve",
+      "id": "r-843",
+      "pool": "ember",
+      "model": "draft-v3",
+      "estimated_cost": "0.08",
+      "open": true
+    },
+    {
+      "ts": "2040-01-01T11:53:00Z",
+      "kind": "release",
+      "id": "r-843",
+      "pool": "ember",
+      "model": "draft-v3"
+    },
+    {
+      "ts": "2040-01-01T11:58:00Z",
+      "kind": "reserve",
+      "id": "r-844",
+      "pool": "ember",
+      "model": "draft-v3",
+      "estimated_cost": "0.12",
+      "open": true
+    }
+  ],
+  "decisions": [
+    {
+      "task": "coding",
+      "pool": "ember",
+      "score": 0.846390977443609,
+      "reason": "Selected ember for coding: remaining 78.0%, cost 0.40, score 0.846",
+      "candidates": [
+        [
+          "ember",
+          0.846390977443609
+        ],
+        [
+          "prism",
+          0.47858299595141707
+        ]
+      ]
+    },
+    {
+      "task": "review",
+      "pool": "prism",
+      "score": 0.47858299595141707,
+      "reason": "Selected prism for review: remaining 46.0%, cost 1.40, score 0.479",
+      "candidates": [
+        [
+          "prism",
+          0.47858299595141707
+        ],
+        [
+          "quill",
+          0.4381451157538114
+        ]
+      ]
+    }
+  ]
+}
