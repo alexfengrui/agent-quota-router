@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Quota overview · agent-quota-router</title>
+<style>
+:root {
+  color-scheme: light;
+  --page:#f3f5f9; --panel:white; --ink:#17243b; --muted:#56657c; --line:#dde3ee;
+  --accent:#4743bf; --good:#087961; --warn:#955800; --bad:#bb3543;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) { color-scheme:dark }
+}
+:root.dark, :root.system-dark { color-scheme:dark }
+:root.dark, :root.system-dark {
+  --page:#10151f; --panel:#19212f; --ink:#edf3ff; --muted:#abbbd2; --line:#303d50;
+  --accent:#aaa6ff; --good:#43d7af; --warn:#ffc066; --bad:#ff8991;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 system-ui,sans-serif }
+main { max-width:1440px; margin:auto; padding:24px 4vw 60px }
+header, h2 { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+header b { font: bold 17px monospace; color:var(--accent) }
+button, select {
+  color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:7px;
+  padding:8px 12px; cursor:pointer; font:500 13px system-ui,sans-serif
+}
+button:hover, select:hover { border-color:var(--accent) }
+h1 { font-size:clamp(28px,4vw,40px); letter-spacing:-.045em; margin:32px 0 20px }
+section { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden }
+h2 { margin:0; padding:18px 20px; font-size:17px; letter-spacing:-.02em }
+small, h2 span { color:var(--muted); display:block; font:400 13px/1.6 system-ui,sans-serif; letter-spacing:0 }
+.columns { display:grid; grid-template-columns:minmax(0, 2fr) minmax(310px, 1fr); gap:20px; margin-top:20px }
+.scroll { overflow:auto }
+table { border-collapse:collapse; width:100%; text-align:left; white-space:nowrap }
+td, th { border-top:1px solid var(--line); padding:15px 20px }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); background:var(--page) }
+td { font:14px/1.6 ui-monospace,monospace }
+td small { white-space:normal; overflow-wrap:anywhere; max-width:260px; min-width:100px }
+tr:hover { background:var(--page) }
+progress { display:block; width:100%; min-width:134px; height:11px; accent-color:currentColor; margin:3px 0 }
+.normal, .settle { color:var(--good) }
+.low, .release { color:var(--warn) }
+.critical { color:var(--bad) }
+.open, .reserve, time { color:var(--accent) }
+.tag { font-size:12px; border:1px solid; border-radius:6px; padding:3px 7px }
+details { border-top:1px solid var(--line); padding:16px 20px; overflow-wrap:anywhere }
+summary { cursor:pointer; font-weight:650; color:var(--accent) }
+p, ol { color:var(--muted); font-size:14px; margin:10px 0 0 }
+section > p { padding:0 20px 20px }
+ol { padding-left:20px }
+li b { float:right; color:var(--ink); font-family:monospace }
+@media (max-width:980px) {
+  .columns { grid-template-columns:100% }
+  td, th { padding:12px }
+}
+</style>
+</head>
+<body>
+<!-- report -->
+<script>
+const root = document.documentElement;
+root.classList.toggle('system-dark', getComputedStyle(root).colorScheme === 'dark');
+document.querySelector('#theme').onclick = () => {
+  root.className = getComputedStyle(root).colorScheme === 'dark' ? 'light' : 'dark';
+};
+document.querySelector('#filter').onchange = event => {
+  const kind = event.target.value;
+  document.querySelectorAll('[data-kind]').forEach(row => {
+    row.hidden = Boolean(kind && kind !== row.dataset.kind);
+  });
+};
+const start = document.querySelector('main').dataset.replay;
+const offset = start ? Date.parse(start) - Date.now() : 0;
+const clocks = document.querySelectorAll('time');
+function tick() {
+  const now = Date.now() + offset;
+  clocks.forEach(clock => {
+    const seconds = Math.ceil((Date.parse(clock.dateTime) - now) / 1000);
+    const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+    clock.textContent = seconds > 0
+      ? parts.map(n => String(n).padStart(2, '0')).join(':')
+      : 'Reset due';
+  });
+}
+tick();
+if (clocks.length) setInterval(tick, 1000);
+</script>
+</body>
+</html>
